@@ -17,7 +17,6 @@
 #include <CommonConstants/LHCConstants.h>
 #include <CommonConstants/PhysicsConstants.h>
 #include <CommonDataFormat/BunchFilling.h>
-#include <DataFormatsFDD/Digit.h>
 #include <DataFormatsFIT/Triggers.h>
 #include <DataFormatsParameters/GRPLHCIFData.h>
 #include <Framework/AnalysisDataModel.h>
@@ -90,7 +89,8 @@ struct fddQA {
     TH1F("hNcontribFDDorAC", "Ncontributers in FDD A or C;#contributors", 100, -0.5, 99.5)};
   OutputObj<TH1F> hNcontribFDDA{TH1F("hNcontribFDDA", "Ncontributers in FDDA;#contributors", 100, -0.5, 99.5)};
   OutputObj<TH1F> hNcontribFDDC{TH1F("hNcontribFDDC", "Ncontributers with FDDC;#contributors", 100, -0.5, 99.5)};
-
+  // PV-contributor distribution for collisions with the FDD Vertex trigger.
+  OutputObj<TH1F> hNcontribFDDVertex{TH1F("hNcontribFDDVertex", "PV contributors with FDD Vertex trigger;Number of PV contributors;Counts", 100, -0.5, 99.5)};
   HistogramRegistry registry;
 
   void init(InitContext&)
@@ -322,10 +322,19 @@ struct fddQA {
       auto fdd = collision.foundFDD();
       hBcFDD->Fill(localBC);
       hBcOrbitFDD->Fill(orbit, localBC);
-      std::bitset<8> fddTriggers = fdd.triggerMask();
-      bool orA = fddTriggers[o2::fdd::Triggers::bitA];
-      bool orC = fddTriggers[o2::fdd::Triggers::bitC];
+      // Decode the FDD trigger mask using the shared FIT trigger class.
+      o2::fit::Triggers fddTriggers;
+      fddTriggers.setTriggers(fdd.triggerMask());
+
+      const bool orA = fddTriggers.getOrA();
+      const bool orC = fddTriggers.getOrC();
+      const bool vertex = fddTriggers.getVertex();
       hNcontribFDD->Fill(nContributors);
+
+      // Read the actual Vertex trigger bit independently of OrA and OrC.
+      if (vertex) {
+        hNcontribFDDVertex->Fill(nContributors);
+      }
       if (orA) {
         hNcontribFDDA->Fill(nContributors);
         hTFDDA->Fill(fdd.timeA());
